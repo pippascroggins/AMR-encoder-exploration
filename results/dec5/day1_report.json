@@ -1,0 +1,13 @@
+{
+  "commit": "2b3114858f58d9483b52564af6823fc0e6b6cc34",
+  "beats_best": {
+    "ckpt": "ssl",
+    "last_sec": "pad",
+    "method": "per_window",
+    "cos_mean": 0.9278792858123779,
+    "T_match": true
+  },
+  "t5_best": true,
+  "n_castella_beats": 1862,
+  "n_clotho_moment_beats": 37051
+}
