@@ -94,16 +94,23 @@ def main():
     ap.add_argument("--feat_root", default="features", help="folder holding <dataset>/BEATs and <dataset>/T5")
     ap.add_argument("--datasets", nargs="+", default=list(DATASETS))
     ap.add_argument("--mode", choices=["aligned_raw", "aligned_only"], default="aligned_raw")
+    # A7: source = fine-tuned BEATs (BEATsFT) and output names BEATsFTAl / T5FTAl. Defaults = A2 (BEATs -> BEATsAl).
+    ap.add_argument("--src_audio", default="BEATs", help="raw audio folder under <dataset>/ (BEATs or BEATsFT)")
+    ap.add_argument("--src_text", default="T5", help="raw text folder under <dataset>/ (T5)")
+    ap.add_argument("--a_name", help="output audio folder name (default BEATsAl / BEATsAlOnly)")
+    ap.add_argument("--t_name", help="output text folder name (default T5Al / T5AlOnly)")
     args = ap.parse_args()
 
     model, cfg = load_heads(args.heads)
     a_name, t_name = ("BEATsAl", "T5Al") if args.mode == "aligned_raw" else ("BEATsAlOnly", "T5AlOnly")
+    a_name, t_name = args.a_name or a_name, args.t_name or t_name
     print(f"heads: {args.heads}  (dim {cfg['dim']}, {cfg['audio_head']})  mode: {args.mode}")
 
     dims = {}
     for ds in args.datasets:
         root = os.path.join(args.feat_root, ds)
-        a_src, t_src = os.path.join(root, "BEATs", "BEATs_audio"), os.path.join(root, "T5", "T5_text")
+        a_src = os.path.join(root, args.src_audio, f"{args.src_audio}_audio")
+        t_src = os.path.join(root, args.src_text, f"{args.src_text}_text")
         for p in (a_src, t_src):
             if not os.path.isdir(p):
                 sys.exit(f"missing {p}: fetch and link the released features first")
