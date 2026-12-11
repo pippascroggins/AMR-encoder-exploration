@@ -7,6 +7,7 @@ from torch import nn, Tensor
 import math
 import numpy as np
 from attention import MultiheadAttention
+from bimamba import BiMambaEncoder
 
 
 class MLP(nn.Module):
@@ -57,8 +58,17 @@ class Transformer(nn.Module):
                  num_patterns=0,
                  modulate_t_attn=True,
                  bbox_embed_diff_each_layer=False,
+                 encoder_type='transformer',
+                 bimamba_layers=2,
+                 bimamba_d_state=16,
+                 bimamba_merge='concat',
+                 bimamba_chunk=0,
                  ):
         super().__init__()
+        if encoder_type not in ('transformer', 'bimamba'):
+            raise ValueError(f"encoder_type must be 'transformer' or 'bimamba', got {encoder_type!r}")
+        self.encoder_type = encoder_type
+        print(f'[Transformer] temporal encoder = {encoder_type}', flush=True)
 
         t2v_encoder_layer = T2V_TransformerEncoderLayer(d_model, nhead, dim_feedforward,
                                                 dropout, activation, normalize_before)
@@ -66,11 +76,15 @@ class Transformer(nn.Module):
         self.t2v_encoder = TransformerEncoder(t2v_encoder_layer, num_encoder_layers, encoder_norm)
 
 
-        # TransformerEncoderLayerThin
-        encoder_layer = TransformerEncoderLayer(d_model, nhead, dim_feedforward,
-                                                dropout, activation, normalize_before)
-        encoder_norm = nn.LayerNorm(d_model) if normalize_before else None
-        self.encoder = TransformerEncoder(encoder_layer, num_encoder_layers, encoder_norm)
+        # Temporal encoder (self-attention over [global token, audio frames]).
+        # The BiMamba version is built AFTER _reset_parameters() below, so Xavier
+        # init does not overwrite Mamba's special A_log / dt_proj initialization.
+        if encoder_type == 'transformer':
+            # TransformerEncoderLayerThin
+            encoder_layer = TransformerEncoderLayer(d_model, nhead, dim_feedforward,
+                                                    dropout, activation, normalize_before)
+            encoder_norm = nn.LayerNorm(d_model) if normalize_before else None
+            self.encoder = TransformerEncoder(encoder_layer, num_encoder_layers, encoder_norm)
 
         # TransformerDecoderLayerThin
         decoder_layer = TransformerDecoderLayer(d_model, nhead, dim_feedforward,
@@ -83,6 +97,11 @@ class Transformer(nn.Module):
                                           bbox_embed_diff_each_layer=bbox_embed_diff_each_layer)
 
         self._reset_parameters()
+
+        if encoder_type == 'bimamba':
+            self.encoder = BiMambaEncoder(d_model, n_layers=bimamba_layers, d_state=bimamba_d_state,
+                                          merge=bimamba_merge, dropout=dropout,
+                                          chunk_size=bimamba_chunk)
 
         self.d_model = d_model
         self.nhead = nhead
@@ -747,6 +766,11 @@ def build_transformer(args):
         normalize_before=False,
         return_intermediate_dec=True,
         activation='prelu',
+        encoder_type=getattr(args, 'encoder_type', 'transformer'),
+        bimamba_layers=getattr(args, 'bimamba_layers', 2),
+        bimamba_d_state=getattr(args, 'bimamba_d_state', 16),
+        bimamba_merge=getattr(args, 'bimamba_merge', 'concat'),
+        bimamba_chunk=getattr(args, 'bimamba_chunk', 0),
     )
 
 

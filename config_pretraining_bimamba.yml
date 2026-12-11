@@ -1,0 +1,102 @@
+# base config
+seed: 2023
+device: 'cuda'
+num_workers: 0
+
+encoder_type: bimamba
+bimamba_layers: 2
+bimamba_d_state: 16
+bimamba_merge: concat
+bimamba_chunk: 16
+
+lr: 0.0001
+lr_drop: 400
+wd: 0.0001
+n_epoch: 200
+bsz: 1024
+eval_bsz: 1024
+grad_clip: 0.1
+max_windows: 5
+clip_length: 1
+eval_epoch_interval: 1
+
+position_embedding: "sine"
+enc_layers: 2
+dec_layers: 2
+dim_feedforward: 1024
+hidden_dim: 256
+input_dropout: 0.5
+dropout: 0.1
+nheads: 8
+num_queries: 10
+
+n_input_proj: 2
+saliency_margin: 0.2
+span_loss_type: "l1"
+set_cost_span: 10
+set_cost_giou: 1
+set_cost_class: 4
+span_loss_coef: 10
+giou_loss_coef: 1
+label_loss_coef: 4
+eos_coef: 0.1
+lw_saliency: 1
+
+ckpt_filename: best_checkpoint.pth
+train_log_filename: train.log
+eval_log_filename: val.log
+eval_split_name: val
+aux_loss: True
+
+model_ema: False
+ema_decay: 0.9
+results_dir: results_pretraining_bimamba
+
+# clotho-moment-specific config
+dset_name: clotho-moment
+clip_length: 1
+train_path: data/clotho_moment_train_release.jsonl
+val_path: data/clotho_moment_val_release.jsonl
+test_path: data/clotho_moment_test_release.jsonl
+submission_path: data/dcase2026_private.jsonl
+max_q_l: 32
+max_a_l: 300
+
+# feature-specific config 
+M2D:
+  ctx_mode: audio_tef
+  a_feat_dir: features/clotho_moment/M2D/M2D_audio
+  t_feat_dir: features/clotho_moment/M2D/M2D_text
+  a_feat_type: M2D
+  t_feat_type: M2D
+  a_feat_dim: 768
+  t_feat_dim: 768
+
+LAION:
+  ctx_mode: audio_tef
+  a_feat_dir: features/clotho_moment/LAION/LAION_audio
+  t_feat_dir: features/clotho_moment/LAION/LAION_text
+  a_feat_type: LAION
+  t_feat_type: LAION
+  a_feat_dim: 512
+  t_feat_dim: 512
+
+BEATs:
+  ctx_mode: audio_tef
+  a_feat_dir: features/clotho_moment/BEATs/BEATs_audio
+  a_feat_type: BEATs
+  a_feat_dim: 768
+
+RoBERTa:
+  ctx_mode: audio_tef
+  t_feat_dir: features/clotho_moment/RoBERTa/RoBERTa_text
+  t_feat_type: RoBERTa
+  t_feat_dim: 768
+
+T5:
+  ctx_mode: audio_tef
+  t_feat_dir: features/clotho_moment/T5/T5_text
+  t_feat_type: T5
+  t_feat_dim: 768
+
+model_name: qd_detr
