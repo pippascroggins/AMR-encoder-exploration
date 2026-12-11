@@ -82,7 +82,8 @@ def load_beats(device=None, cache_dir=os.path.expanduser("~/.cache/beats_code"),
     ft_weights: optional A7 fine-tuning file; its trainable tensors are loaded on top of the base weights.
     """
     from huggingface_hub import hf_hub_download
-    device = device or ("cuda" if torch.cuda.is_available() else "cpu")
+    if device is None:
+        device = "cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.is_available() else "cpu")
     BEATs, BEATsConfig = _import_beats(cache_dir)
     # weights_only=True: the checkpoint comes from a community mirror, so refuse anything
     # that is not plain tensors and settings.
@@ -209,13 +210,15 @@ def main():
     ap.add_argument("--verify_dir", help="optional: folder of released .npz files to compare against")
     ap.add_argument("--limit", type=int, help="process only the first N files")
     ap.add_argument("--num_workers", type=int, help="audio decoding workers (default: all CPUs)")
+    ap.add_argument("--device", choices=["cuda", "mps", "cpu"], help="default: cuda, else mps (Apple silicon), else cpu")
     args = ap.parse_args()
 
     files = sorted(p for p in glob.glob(os.path.join(args.audio_dir, "**", "*"), recursive=True)
                    if p.lower().endswith(AUDIO_EXTS))[: args.limit]
     if not files:
         sys.exit(f"no audio files under {args.audio_dir}")
-    model = load_beats(ft_weights=args.ft_weights)
+    model = load_beats(device=args.device, ft_weights=args.ft_weights)
+    print("device:", next(model.parameters()).device)
     if args.ft_weights:
         os.makedirs(args.out_dir, exist_ok=True)
         meta = os.path.join(args.out_dir, "extract_meta.json")
@@ -228,3 +231,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+    
