@@ -136,6 +136,8 @@ def feature_stem(path, name_mode="same"):
         return s
     if name_mode == "clotho_moment":          # City_60_660 -> City_6.0_66.0
         city, a, b = s.rsplit("_", 2)
+        if "." in a or "." in b:              # already in seconds
+            return f"{city}_{float(a):.1f}_{float(b):.1f}"
         return f"{city}_{int(a) / 10:.1f}_{int(b) / 10:.1f}"
     raise ValueError(f"unknown name_mode {name_mode!r}")
 
@@ -143,8 +145,9 @@ def feature_stem(path, name_mode="same"):
 def save_npz(feats, out_path):
     """Atomic write: a disconnect mid-save leaves no half-written file behind."""
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
-    tmp = out_path[:-len(".npz")] + ".tmp.npz"
-    np.savez(tmp, features=feats.numpy().astype(np.float32))
+    tmp = out_path + ".part"                  # not *.npz, so a leftover is never mistaken for a feature file
+    with open(tmp, "wb") as f:
+        np.savez(f, features=feats.numpy().astype(np.float32))
     os.replace(tmp, out_path)
 
 
@@ -159,8 +162,9 @@ class _Audio(Dataset):
         return load_audio(self.paths[i])
 
 
-def extract_dir(model, files, out_dir, name_mode="same", num_workers=None, verify_dir=None):
-    """Extract every file not yet in out_dir. Resumable: finished files are skipped."""
+def extract_dir(model, files, out_dir, name_mode="same", num_workers=None, verify_dir=None, write_done=True):
+    """Extract every file not yet in out_dir. Resumable: finished files are skipped.
+    write_done=False: for callers that extract a folder in parts and decide completeness themselves."""
     os.makedirs(out_dir, exist_ok=True)
     jobs = [(p, os.path.join(out_dir, feature_stem(p, name_mode) + ".npz")) for p in files]
     todo = [(p, o) for p, o in jobs if not os.path.exists(o)]
@@ -185,7 +189,9 @@ def extract_dir(model, files, out_dir, name_mode="same", num_workers=None, verif
                         cos_means.append(cos.mean().item())
                         print(f"{stem(p)}: T ours/theirs {len(feats)}/{len(ref)}, cos mean {cos.mean():.4f}, min {cos.min():.4f}")
     missing = [o for _, o in jobs if not os.path.exists(o)]
-    if missing:
+    if not write_done:
+        pass
+    elif missing:
         print(f"{len(missing)} files still missing; no DONE marker written")
     else:
         with open(os.path.join(out_dir, "DONE"), "w") as f:
